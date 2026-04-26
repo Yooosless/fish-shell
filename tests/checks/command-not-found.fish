@@ -33,6 +33,9 @@ command -v nonexistent-command-1234
 echo $status
 #CHECK: 127
 
+$fish -c "nonexistent-command-1234 || printf '%s\n' hello"
+#CHECK: hello
+
 set -g PATH .
 echo banana >foobar
 foobar --banana

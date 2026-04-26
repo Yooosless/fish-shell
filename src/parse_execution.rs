@@ -373,7 +373,8 @@ impl<'a> ExecutionContext<'a> {
 
         // Here we want to report an error (so it shows a backtrace).
         // If the handler printed text, that's already shown, so error will be empty.
-        report_error_formatted!(self, ctx, STATUS_CMD_UNKNOWN, &statement.command, error)
+        report_error_formatted!(self, ctx, STATUS_CMD_UNKNOWN, &statement.command, error);
+        return EndExecutionReason::Ok;
     }
 
     // Utilities.
@@ -773,7 +774,8 @@ impl<'a> ExecutionContext<'a> {
                 }
 
                 if !use_implicit_cd {
-                    return self.handle_command_not_found(
+                    // Capture the return value instead of returning immediately
+                    let ret = self.handle_command_not_found(
                         ctx,
                         if external_cmd.path.is_empty() {
                             &cmd
@@ -783,6 +785,15 @@ impl<'a> ExecutionContext<'a> {
                         statement,
                         std::io::Error::from_raw_os_error(external_cmd.err.unwrap().into()),
                     );
+
+                    // If the handler succeeded (returned Ok), defuse the process
+                    if ret == EndExecutionReason::Ok {
+                        proc.typ = ProcessType::Builtin;
+                        proc.set_argv(vec![L!("return").to_owned(), L!("127").to_owned()]);
+                    }
+
+                    // 3. Now return the captured value
+                    return ret;
                 }
             }
             path
